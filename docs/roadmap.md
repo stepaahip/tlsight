@@ -45,7 +45,7 @@ What each release delivers and what is planned next. Changes in detail are in
 - [x] Security checks of a running stack before each release candidate: OWASP ZAP baseline,
   Nuclei and a check that each container can reach only what it needs.
 - [x] Release candidate `v1.1.0-rc.1`.
-- [ ] `v1.1.0`.
+- [x] `v1.1.0`.
 
 ## After 1.0
 
