@@ -1,7 +1,7 @@
 # Worker image: the only component that writes the DB, connects out, reads secrets and sends
 # email (architecture, "Overview"). Holds only tlsight.common and tlsight.worker.
 # Non-root UID 10001; Compose adds read_only, tmpfs /tmp, cap_drop ALL, no-new-privileges.
-FROM python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
+FROM python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
