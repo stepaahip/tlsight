@@ -13,8 +13,9 @@ from tlsight.common import ipc
 from tlsight.common.clock import to_iso, utc_now
 from tlsight.common.config import WorkerConfig
 from tlsight.common.db import connect_ro
+from tlsight.worker.actions import HANDLERS, MAX_SAN_ITEMS, summarize
 from tlsight.worker.migrate import migrate
-from tlsight.worker.requests import MAX_SAN_ITEMS, RequestProcessor, summarize
+from tlsight.worker.requests import RequestProcessor
 from tlsight.worker.service import Worker
 
 RID = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -697,3 +698,7 @@ def test_update_and_delete_endpoints(setup):
 
     assert result["data"] == {"deleted": [a, c], "not_found": [99]}
     assert rows(db, "SELECT id FROM endpoints") == [(b,)]
+
+
+def test_every_action_has_exactly_one_handler():
+    assert set(HANDLERS) == set(ipc.ACTIONS)
