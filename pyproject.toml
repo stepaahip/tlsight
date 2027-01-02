@@ -44,3 +44,14 @@ source = ["tlsight"]
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
+
+[tool.mypy]
+# Moderate mode: every function is checked, missing annotations are allowed for now.
+python_version = "3.14"
+files = ["src"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+no_implicit_optional = true
+strict_equality = true

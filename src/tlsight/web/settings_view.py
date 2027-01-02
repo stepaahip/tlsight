@@ -112,7 +112,7 @@ def sections(data: dict[str, Any]) -> list[dict[str, Any]]:
         for key in keys:
             field = FIELDS[key]
             item = values.get(key) if isinstance(values.get(key), dict) else {}
-            source = item.get("source")
+            source = str(item.get("source"))
             rows.append(
                 {
                     "field": field,
@@ -120,7 +120,7 @@ def sections(data: dict[str, Any]) -> list[dict[str, Any]]:
                     "source": source,
                     "source_label": SOURCES.get(source, "unknown"),
                     "env_value": shown(field, item.get("env_value")),
-                    "env_source": SOURCES.get(item.get("env_source"), "unknown"),
+                    "env_source": SOURCES.get(str(item.get("env_source")), "unknown"),
                     # Reset only to a value set in .env: without one it would fall back to
                     # the default or to nothing (e.g. no recipients); change the value instead.
                     "resettable": source == "ui" and item.get("env_source") == "env",

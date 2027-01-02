@@ -259,7 +259,8 @@ def _update_many(worker: Worker, endpoint_ids: list[int], enabled: bool) -> Outc
 
 
 def _delete_many(worker: Worker, endpoint_ids: list[int]) -> Outcome:
-    deleted, not_found = [], []
+    deleted: list[int] = []
+    not_found: list[int] = []
     with connect_rw(worker.config.db_path) as conn:
         for endpoint_id in endpoint_ids:
             (deleted if store.delete_endpoint(conn, endpoint_id) else not_found).append(endpoint_id)

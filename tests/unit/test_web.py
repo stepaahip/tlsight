@@ -535,6 +535,16 @@ def test_metrics_label_escaping():
     assert "heartbeat" not in text
 
 
+def test_metrics_unknown_worker_times_are_absent():
+    status = {"heartbeat_at": None, "last_cycle_finished_at": None, "version": None}
+
+    text = metrics.render([], status, BuildInfo("1.0.0", "abc", None))
+
+    assert "tlsight_worker_heartbeat_timestamp_seconds" not in text
+    assert "tlsight_worker_last_cycle_timestamp_seconds" not in text
+    assert "None" not in text
+
+
 # -- isolation (CLAUDE.md: web never imports network/TLS/SMTP code or the worker) ----------
 
 FORBIDDEN = {"socket", "ssl", "smtplib", "http.client", "urllib.request", "tlsight.worker"}

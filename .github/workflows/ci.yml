@@ -1,6 +1,6 @@
 # CI: every push to main, every pull request, weekly, and as the first step of a release.
 #
-# lint-test     ruff (with the bandit rules), formatting, pytest with coverage
+# lint-test     ruff (with the bandit rules), formatting, mypy, pytest with coverage
 # sonar         SonarQube Cloud with the coverage report (skipped without SONAR_TOKEN)
 # secrets       gitleaks over the whole history
 # trivy-config  Dockerfile misconfigurations (Trivy) and Dockerfile lint (Hadolint)
@@ -60,6 +60,9 @@ jobs:
 
       - name: Ruff format
         run: ruff format --check .
+
+      - name: Mypy
+        run: mypy
 
       - name: Pytest
         # coverage.xml is for SonarQube

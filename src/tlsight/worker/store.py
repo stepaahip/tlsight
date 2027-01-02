@@ -22,6 +22,13 @@ class Endpoint:
     enabled: bool
 
 
+def _rowid(cur: sqlite3.Cursor) -> int:
+    """The id of the row an INSERT just added."""
+    if cur.lastrowid is None:
+        raise sqlite3.DatabaseError("INSERT returned no row id")
+    return cur.lastrowid
+
+
 def _endpoint(row: sqlite3.Row) -> Endpoint:
     # sqlite3.Row is indexed by column name (connections use row_factory=sqlite3.Row).
     endpoint_id, host, port = row["id"], row["host"], row["port"]  # NOSONAR
@@ -81,7 +88,7 @@ def insert_check(
             json.dumps(info, separators=(",", ":")) if info is not None else None,
         ),
     )
-    check_id = int(cur.lastrowid)
+    check_id = _rowid(cur)
     for kind, chain in (("presented", r.presented_chain), ("verified", verified)):
         if chain:
             _store_chain(conn, check_id, kind, chain, checked_at)
@@ -207,7 +214,7 @@ def queue_alert(
             now,
         ),
     )
-    return int(cur.lastrowid)
+    return _rowid(cur)
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,7 +319,7 @@ def insert_endpoint(
         " VALUES (?, ?, ?, 1, ?, ?)",
         (host, port, connect_ip, now, now),
     )
-    return int(cur.lastrowid), True
+    return _rowid(cur), True
 
 
 def set_endpoint_enabled(
