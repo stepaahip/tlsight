@@ -47,6 +47,13 @@ What each release delivers and what is planned next. Changes in detail are in
 - [x] Release candidate `v1.1.0-rc.1`.
 - [x] `v1.1.0`.
 
+## Release 1.2
+
+- [x] Clearer code structure: settings are applied in one place, the worker's actions and the
+  web routes are split into their own modules. Behaviour is unchanged.
+- [x] CI: type check (mypy).
+- [x] Decision records for contributors in [docs/adr](adr/README.md).
+
 ## After 1.0
 
 In order of priority:

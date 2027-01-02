@@ -113,4 +113,8 @@ src/tlsight/worker/   loop, requests (transport), actions, checker, targets, x50
 tests/                    pytest with generated certificates, local TLS and SMTP servers
 docker/                   web.Dockerfile, worker.Dockerfile, edge/ (Dockerfile, haproxy.cfg)
 requirements/             *.in (direct deps) and hashed *.txt
+docs/adr/                 architecture decision records
 ```
+
+Read the [decision records](adr/README.md) before changing request files, the TLS check, the
+database or the target policy. A changed decision gets a new record.

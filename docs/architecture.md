@@ -1,5 +1,7 @@
 # Architecture
 
+The reasons behind the main decisions are in the [decision records](adr/README.md).
+
 ## Overview
 
 TLSight opens TLS connections to hosts entered by users and holds an SMTP password. It is
