@@ -170,7 +170,7 @@ def test_retry_succeeds_without_duplicate(db, worker):
     "change", [{"smtp": SmtpConfig()}, {"email_alerts_switch": False}], ids=["no-smtp", "paused"]
 )
 def test_email_alerts_off_queue_nothing_but_keep_the_state(db, worker, caplog, change):
-    worker.config = replace(worker.config, **change)
+    worker.reconfigure(replace(worker.config, **change))
     add(db, "a.test")
     worker.check.days = 10
     caplog.set_level(logging.INFO)
@@ -184,7 +184,7 @@ def test_email_alerts_off_queue_nothing_but_keep_the_state(db, worker, caplog, c
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
     # switched on again: what happened while off is not sent, the next threshold is
-    worker.config = replace(worker.config, smtp=SMTP, email_alerts_switch=True)
+    worker.reconfigure(replace(worker.config, smtp=SMTP, email_alerts_switch=True))
     worker.check.days = 6
     worker.run_cycle()
 
@@ -196,7 +196,7 @@ def test_alerts_queued_before_switching_off_wait(db, worker):
     worker.check.days = 10
     worker.send.error = "server down"
     worker.run_cycle()
-    worker.config = replace(worker.config, email_alerts_switch=False)
+    worker.reconfigure(replace(worker.config, email_alerts_switch=False))
     worker.send.error = None
 
     assert worker.deliver_alerts() == 0

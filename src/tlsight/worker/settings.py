@@ -75,6 +75,13 @@ def changes(old: WorkerConfig, new: WorkerConfig) -> dict[str, tuple[str | None,
     return {key: (before[key], after[key]) for key in KEYS if before[key] != after[key]}
 
 
+def source(env: Mapping[str, str], overrides: Mapping[str, str], key: str) -> str:
+    """Where a value comes from: ui (Settings page), env (.env) or default."""
+    if key in overrides:
+        return "ui"
+    return "env" if (env.get(key) or "").strip() else "default"
+
+
 def describe(
     env: Mapping[str, str],
     env_config: WorkerConfig,
@@ -88,15 +95,9 @@ def describe(
     current, base = values(config), values(env_config)
     items = {}
     for key in KEYS:
-        if key in overrides:
-            source = "ui"
-        elif (env.get(key) or "").strip():
-            source = "env"
-        else:
-            source = "default"
         items[key] = {
             "value": current[key],
-            "source": source,
+            "source": source(env, overrides, key),
             # What a reset gives, and where that comes from.
             "env_value": base[key],
             "env_source": "env" if (env.get(key) or "").strip() else "default",
