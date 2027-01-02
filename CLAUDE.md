@@ -114,7 +114,7 @@ with `docker compose config` (`${VAR:-default}` takes shell/`.env` values first)
 
 ```text
 src/tlsight/common/   config, db connections (ro/rw), ipc schema + validation, logging, version
-src/tlsight/web/      Flask app, routes, metrics, templates/, static/ (vendored Bootstrap)
+src/tlsight/web/      app factory, views/ (Blueprints), security (guards, headers), queries, metrics, templates/, static/
 src/tlsight/worker/   loop, requests (IPC transport), actions, checker (TLS), x509, targets (policy), alerts, mailer, migrations/
 tests/                    unit + integration (generated certs, local TLS server)
 docker/                   web.Dockerfile, worker.Dockerfile, edge/ (Dockerfile, haproxy.cfg)

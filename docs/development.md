@@ -106,7 +106,7 @@ is green and the change was checked on a real host.
 
 ```text
 src/tlsight/common/   config, DB connections, IPC protocol, logging, version
-src/tlsight/web/      Flask app, queries, metrics, templates/, static/
+src/tlsight/web/      app factory, views/ (Blueprints), security, queries, metrics, templates/, static/
 src/tlsight/worker/   loop, requests (transport), actions, checker, targets, x509, alerts, mailer, migrations/
 tests/                    pytest with generated certificates, local TLS and SMTP servers
 docker/                   web.Dockerfile, worker.Dockerfile, edge/ (Dockerfile, haproxy.cfg)
