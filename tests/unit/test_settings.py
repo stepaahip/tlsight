@@ -3,6 +3,7 @@ like it, apply at once, survive a restart and are published for web."""
 
 import json
 import logging
+from dataclasses import replace
 
 import pytest
 
@@ -232,7 +233,7 @@ def test_new_interval_moves_the_running_wait(db_and_loop):
     clock.now += 1800
     loop.tick()
     assert worker.cycles == 1
-    worker.config = WorkerConfig(db_path=worker.config.db_path, check_interval_seconds=900)
+    worker.config = WorkerConfig(db_path=worker.config.db_path, check_interval_seconds=900)  # fake
     loop.tick()  # 1800 s since the last cycle > the new 900 s interval
     assert worker.cycles == 2
 
@@ -321,3 +322,17 @@ def test_saved_log_level_applies_after_startup_lines(monkeypatch, tmp_path):
     # The start line uses .env (INFO); the saved level follows once the DB is read.
     assert "event=start component=worker" in log_text
     assert "event=log_level_changed old=INFO new=DEBUG source=settings" in log_text
+
+
+def test_config_changes_only_through_reconfigure(setup):
+    processor, _ = setup
+    worker = processor.worker
+
+    with pytest.raises(AttributeError):
+        worker.config = WorkerConfig()  # would leave the target policy behind
+    with pytest.raises(AttributeError):
+        processor.config = WorkerConfig()
+    worker.reconfigure(replace(worker.config, allowed_ports=(8443,)))
+
+    assert worker.policy.allowed_ports == (8443,)
+    assert processor.config.allowed_ports == (8443,)

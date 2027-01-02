@@ -26,12 +26,12 @@ from pathlib import Path
 from tlsight.common.clock import to_iso, utc_now
 from tlsight.common.config import ConfigError, WorkerConfig, load_worker_config
 from tlsight.common.db import connect_rw
-from tlsight.common.logs import LogSetupError, log_startup, set_log_level, setup_logging
+from tlsight.common.logs import LogSetupError, log_startup, setup_logging
 from tlsight.common.version import BuildInfo, build_info
-from tlsight.worker import mailer, secret, settings, store
+from tlsight.worker import secret, settings, store
 from tlsight.worker.migrate import MigrationError, backup, migrate, restore
 from tlsight.worker.requests import RequestProcessor
-from tlsight.worker.service import Worker
+from tlsight.worker.service import EMAIL_KEYS, Worker
 
 log = logging.getLogger("tlsight.worker")
 
@@ -222,27 +222,20 @@ def _start(config: WorkerConfig, env: Mapping[str, str]) -> int:
     return _run(config, env, build)
 
 
-def _apply_settings(
-    env_config: WorkerConfig, env: Mapping[str, str]
-) -> tuple[WorkerConfig, dict[str, str]]:
+def _apply_settings(worker: Worker) -> dict[str, tuple[str | None, str | None]]:
     """Settings page values on top of the environment. If they no longer fit the
     environment (e.g. it changed), the environment alone applies and the page says why."""
-    with connect_rw(env_config.db_path) as conn:
+    with connect_rw(worker.config.db_path) as conn:
         overrides = settings.load(conn)
-    config, error = env_config, None
-    if overrides:
-        try:
-            config = settings.build(env, overrides)
-        except ConfigError as exc:
-            error = settings.error_text(exc)
-            log.error("event=settings_invalid using=env reason=%r", error)
-            overrides = {}
+    try:
+        config = settings.build(worker.env, overrides) if overrides else worker.config
+    except ConfigError as exc:
+        error = settings.error_text(exc)
+        log.error("event=settings_invalid using=env reason=%r", error)
+        return worker.use_settings(worker.config, {}, error=error)
     for key in overrides:
         log.info("event=setting_from_ui key=%s value=%r", key, overrides[key])
-    description = settings.describe(env, env_config, config, overrides, error)
-    with connect_rw(config.db_path) as conn:
-        store.record_settings(conn, settings.to_json(description), config.email_alerts)
-    return config, overrides
+    return worker.use_settings(config, overrides)
 
 
 def _run(env_config: WorkerConfig, env: Mapping[str, str], build: BuildInfo) -> int:
@@ -253,16 +246,14 @@ def _run(env_config: WorkerConfig, env: Mapping[str, str], build: BuildInfo) -> 
         return 1
     with connect_rw(env_config.db_path) as conn:
         store.record_start(conn, to_iso(utc_now()), build.version, build.commit)
-    config, _ = _apply_settings(env_config, env)
+    worker = Worker(env_config, env=env)
     # Lines before this one use LOG_LEVEL from the environment.
-    set_log_level(config.log.level, log, "settings")
+    changed = _apply_settings(worker)
+    config = worker.config
     for warning in config.startup_warnings():
         log.warning("event=config_warning %s", warning)
-    log.info("event=email_alerts state=%s", config.email_alerts_state())
-    if config.email_alerts_state() == "off reason=SMTP_password_not_set":
-        # Why, without the password: missing, empty or not readable by UID 10001
-        problem = mailer.password_problem(config.smtp)
-        log.warning("event=smtp_password_unusable error=%r", problem)
+    if not changed.keys() & EMAIL_KEYS:  # otherwise use_settings has logged it
+        worker.log_email_state()
     log.info("event=worker_ready schema_version=%s", version)
 
     stop = threading.Event()
@@ -274,7 +265,6 @@ def _run(env_config: WorkerConfig, env: Mapping[str, str], build: BuildInfo) -> 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
 
-    worker = Worker(config, env=env, env_config=env_config)
     try:
         processor = RequestProcessor(worker, stop=stop)
     except OSError as exc:

@@ -178,8 +178,7 @@ def test_import_result_with_20_failed_rows_fits_in_a_result_file(setup):
 
 def test_endpoint_limit(setup):
     processor, db, _ = setup
-    processor.config = replace(processor.config, max_endpoints=2)
-    processor.worker.config = processor.config
+    processor.worker.reconfigure(replace(processor.config, max_endpoints=2))
     call(processor, "add_endpoint", {"host": "a.test", "port": 443})
 
     result = call(
@@ -564,7 +563,7 @@ def test_stale_results_are_deleted(setup):
 
 def test_queue_limit_drops_newest_extra_files(setup):
     processor, db, ipc_dir = setup
-    processor.config = replace(processor.config, max_pending_requests=2)
+    processor.worker.reconfigure(replace(processor.config, max_pending_requests=2))
     add(db, "a.test")
     ids = []
     for i in range(3):

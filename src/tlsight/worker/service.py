@@ -12,13 +12,14 @@ import logging
 import threading
 from collections import deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from datetime import timedelta
 
 from tlsight.common.clock import from_iso, to_iso, utc_now
 from tlsight.common.config import SmtpConfig, WorkerConfig
 from tlsight.common.db import connect_rw
-from tlsight.worker import mailer, store
+from tlsight.common.logs import set_log_level
+from tlsight.worker import mailer, settings, store
 from tlsight.worker.alerts import EmailContext, Observation, evaluate, render_email
 from tlsight.worker.checker import CheckResult, Timeouts, run_check
 from tlsight.worker.targets import TargetPolicy
@@ -26,6 +27,7 @@ from tlsight.worker.targets import TargetPolicy
 log = logging.getLogger("tlsight.worker")
 
 ALERT_RETRY_WINDOW = timedelta(hours=24)
+EMAIL_KEYS = frozenset({"EMAIL_ALERTS", "SMTP_FROM", "ALERT_TO"})  # change the email state
 
 # (host, port, connect_ip, policy, timeouts, *, cadata) -> result; cadata: custom CA.
 type Checker = Callable[..., CheckResult]
@@ -34,7 +36,10 @@ type Sender = Callable[[SmtpConfig, str, str], None]
 
 @dataclass
 class Worker:
-    config: WorkerConfig
+    # The configuration is read through `config` and changed only through reconfigure(),
+    # which also rebuilds the target policy and timeouts (assigning it directly would leave
+    # the policy behind: an SSRF risk).
+    initial_config: InitVar[WorkerConfig]
     check: Checker = run_check
     send: Sender = mailer.send
     # The process environment the configuration was loaded from; Settings page values are
@@ -46,17 +51,62 @@ class Worker:
     # Checks asked for from the main page, run one per loop tick in the background.
     # In memory only: a restart drops the queue (the next cycle checks everything anyway).
     check_queue: deque[int] = field(init=False, default_factory=deque)
+    _config: WorkerConfig = field(init=False)
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, initial_config: WorkerConfig) -> None:
         if self.env_config is None:
-            self.env_config = self.config
-        self.reconfigure(self.config)
+            self.env_config = initial_config
+        self.reconfigure(initial_config)
+
+    @property
+    def config(self) -> WorkerConfig:
+        return self._config
 
     def reconfigure(self, config: WorkerConfig) -> None:
-        """Use a new effective configuration (Settings page); takes effect at once."""
-        self.config = config
+        """Use a new effective configuration; takes effect at once."""
+        self._config = config
         self.policy = TargetPolicy.from_config(config)
         self.timeouts = Timeouts(config.connect_timeout_seconds, config.handshake_timeout_seconds)
+
+    # -- Settings page ---------------------------------------------------------------------
+
+    def use_settings(
+        self,
+        config: WorkerConfig,
+        overrides: Mapping[str, str],
+        *,
+        error: str | None = None,
+        save: Mapping[str, str | None] | None = None,
+    ) -> dict[str, tuple[str | None, str | None]]:
+        """The one way Settings page values become the running configuration, at startup
+        and on a change from the UI. `config` is already validated (settings.build);
+        `overrides` are the stored values it was built from; `save`, when given, are the
+        changes to store (None: reset to .env), in the same transaction as the published
+        description. Returns the changed keys: key -> (old, new)."""
+        old = self.config
+        description = settings.describe(self.env, self.env_config or old, config, overrides, error)
+        with connect_rw(config.db_path) as conn:
+            if save is not None:
+                settings.save(conn, save, to_iso(utc_now()))
+            store.record_settings(conn, settings.to_json(description), config.email_alerts)
+        self.reconfigure(config)
+        changed = settings.changes(old, config)
+        if "LOG_LEVEL" in changed:
+            set_log_level(config.log.level, log, "settings")
+        if changed.keys() & EMAIL_KEYS:
+            self.log_email_state()
+        if config.check_retention_days < old.check_retention_days:
+            self.delete_old_checks()
+        return changed
+
+    def log_email_state(self) -> None:
+        state = self.config.email_alerts_state()
+        log.info("event=email_alerts state=%s", state)
+        if state == "off reason=SMTP_password_not_set":
+            # Why, without the password: missing, empty or not readable by UID 10001
+            log.warning(
+                "event=smtp_password_unusable error=%r", mailer.password_problem(self.config.smtp)
+            )
 
     # -- checks ---------------------------------------------------------------------------
 

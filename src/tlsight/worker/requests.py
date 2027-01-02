@@ -23,7 +23,6 @@ from tlsight.common import ipc
 from tlsight.common.clock import to_iso, utc_now
 from tlsight.common.config import ConfigError, WorkerConfig
 from tlsight.common.db import connect_rw
-from tlsight.common.logs import set_log_level
 from tlsight.common.masking import mask_secrets
 from tlsight.worker import mailer, settings, store
 from tlsight.worker.checker import CheckResult
@@ -103,12 +102,8 @@ class RequestProcessor:
 
     @property
     def config(self) -> WorkerConfig:
-        """The worker's current configuration: the Settings page may change it."""
+        """The worker's current configuration (read-only: Worker.reconfigure changes it)."""
         return self.worker.config
-
-    @config.setter
-    def config(self, value: WorkerConfig) -> None:
-        self.worker.config = value
 
     # -- pass ----------------------------------------------------------------------------
 
@@ -505,26 +500,10 @@ class RequestProcessor:
             reason = settings.error_text(exc)
             log.warning("event=settings_rejected reason=%r", reason)
             return Outcome("rejected", error=reason)
-        changed = settings.changes(self.config, config)
-        env_config = self.worker.env_config or self.config
-        description = settings.describe(self.worker.env, env_config, config, wanted)
-        with connect_rw(self.config.db_path) as conn:
-            settings.save(conn, changes, to_iso(utc_now()))
-            store.record_settings(conn, settings.to_json(description), config.email_alerts)
-        old_retention = self.config.check_retention_days
-        self.worker.reconfigure(config)
+        changed = self.worker.use_settings(config, wanted, save=changes)
         for key, (old, new) in changed.items():
-            source = description["values"][key]["source"]
+            source = settings.source(self.worker.env, wanted, key)
             log.info("event=settings_changed key=%s old=%r new=%r source=%s", key, old, new, source)
-        if "EMAIL_ALERTS" in changed or "SMTP_FROM" in changed or "ALERT_TO" in changed:
-            log.info("event=email_alerts state=%s", config.email_alerts_state())
-            if config.email_alerts_state() == "off reason=SMTP_password_not_set":
-                problem = mailer.password_problem(config.smtp)
-                log.warning("event=smtp_password_unusable error=%r", problem)
-        if "LOG_LEVEL" in changed:
-            set_log_level(config.log.level, log, "settings")
-        if config.check_retention_days < old_retention:
-            self.worker.delete_old_checks()
         return Outcome("ok", {"changed": list(changed)})
 
 
