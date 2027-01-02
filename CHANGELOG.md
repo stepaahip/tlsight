@@ -8,6 +8,17 @@ A release is a git tag `vX.Y.Z` on `main`. Its section below becomes the GitHub 
 
 ## [Unreleased]
 
+### Added
+
+- Scheduled database backups: one copy a day to `/data/backups/`, the last 7 kept. The interval
+  (`0` turns them off) and the number of copies can be changed on the Settings page. The
+  Settings page and the `tlsight_last_backup_timestamp_seconds` metric show the newest copy.
+
+### Changed
+
+- Copies made before a database upgrade or a restore are kept separately from scheduled
+  backups, the last 5 of them.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

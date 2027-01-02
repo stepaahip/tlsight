@@ -60,10 +60,13 @@ services:
     image: ghcr.io/stepaahip/tlsight/worker:1.1.0
     environment:
       # Empty means the built-in default. The Settings page can override CHECK_INTERVAL_SECONDS,
-      # CHECK_RETENTION_DAYS, ALERT_THRESHOLDS_DAYS, EMAIL_ALERTS, SMTP_FROM, ALERT_TO and THEME
-      # (docs/configuration.md); it shows whether a value comes from .env or the default.
+      # CHECK_RETENTION_DAYS, BACKUP_INTERVAL_HOURS, BACKUP_KEEP, ALERT_THRESHOLDS_DAYS,
+      # EMAIL_ALERTS, SMTP_FROM, ALERT_TO, THEME and LOG_LEVEL (docs/configuration.md); it shows
+      # whether a value comes from .env or the default.
       CHECK_INTERVAL_SECONDS: ${CHECK_INTERVAL_SECONDS:-}
       CHECK_RETENTION_DAYS: ${CHECK_RETENTION_DAYS:-}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-}
+      BACKUP_KEEP: ${BACKUP_KEEP:-}
       RUN_ON_STARTUP: ${RUN_ON_STARTUP:-true}
       ALLOWED_PORTS: ${ALLOWED_PORTS:-443,8443}
       ALLOWED_PRIVATE_NETWORKS: ${ALLOWED_PRIVATE_NETWORKS:-}

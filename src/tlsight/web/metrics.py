@@ -38,6 +38,10 @@ _HELP = {
         "gauge",
         "End of the last completed check cycle, Unix time",
     ),
+    "tlsight_last_backup_timestamp_seconds": (
+        "gauge",
+        "Time of the newest scheduled database backup, Unix time",
+    ),
 }
 
 
@@ -120,6 +124,7 @@ def render(
                 {},
                 _ts(status["last_cycle_finished_at"]),
             )
+        add("tlsight_last_backup_timestamp_seconds", {}, _ts(status.get("last_backup_at")))
 
     lines = []
     for name, (kind, help_text) in _HELP.items():

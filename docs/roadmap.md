@@ -53,6 +53,7 @@ What each release delivers and what is planned next. Changes in detail are in
   web routes are split into their own modules. Behaviour is unchanged.
 - [x] CI: type check (mypy).
 - [x] Decision records for contributors in [docs/adr](adr/README.md).
+- [x] Scheduled database backups with retention, set on the Settings page, with a metric.
 
 ## After 1.0
 
@@ -60,17 +61,16 @@ In order of priority:
 
 1. **Authentication and TLS** on the edge, required before the UI may be reachable from other
    machines.
-2. **Automated backups** of the database with retention.
-3. **Endpoint groups** instead of one long list, possibly with alert recipients per group.
+2. **Endpoint groups** instead of one long list, possibly with alert recipients per group.
    Pinned endpoints stay at the top of the list, in an order that can be changed by moving
    them up and down.
-4. **Alert email templates:** edit the subject and body of each alert on the Settings page,
+3. **Alert email templates:** edit the subject and body of each alert on the Settings page,
    with placeholders and a preview.
-5. **Domain security checks** shown on the endpoint page: CAA, DNSSEC, HSTS, unexpected
+4. **Domain security checks** shown on the endpoint page: CAA, DNSSEC, HSTS, unexpected
    certificates in CT logs, and SPF, DMARC and MTA-STS for mail domains.
-6. **More options:** notification channels such as Slack and webhooks, alert thresholds per
+5. **More options:** notification channels such as Slack and webhooks, alert thresholds per
    endpoint, checks of STARTTLS services (SMTP, IMAP).
-7. **Kubernetes deployment** with a Helm chart.
+6. **Kubernetes deployment** with a Helm chart.
 
 ## Not planned
 

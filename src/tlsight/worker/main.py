@@ -4,7 +4,7 @@ Startup: config → logging → first log line → migrations → worker_status 
 on top of the environment → warnings.
 Loop (no APScheduler, architecture, "Overview"): every second touch the heartbeat file and process
 request files (also between endpoints of a cycle); every CHECK_INTERVAL_SECONDS run a check
-cycle; retry pending alerts.
+cycle; retry pending alerts; write a scheduled backup when one is due (worker/backups.py).
 SIGTERM/SIGINT: the current check finishes, then the process exits.
 """
 
@@ -29,7 +29,8 @@ from tlsight.common.db import connect_rw
 from tlsight.common.logs import LogSetupError, log_startup, setup_logging
 from tlsight.common.version import BuildInfo, build_info
 from tlsight.worker import secret, settings, store
-from tlsight.worker.migrate import MigrationError, backup, migrate, restore
+from tlsight.worker.backups import BackupSchedule
+from tlsight.worker.migrate import MANUAL_LABEL, MigrationError, backup, migrate, restore
 from tlsight.worker.requests import RequestProcessor
 from tlsight.worker.service import EMAIL_KEYS, Worker
 
@@ -62,12 +63,14 @@ class Loop:
         clock: Callable[[], float] = suspend_aware_clock,
         heartbeat_file: Path = HEARTBEAT_FILE,
         process_requests: Callable[[], object] | None = None,
+        backup_if_due: Callable[[WorkerConfig], object] | None = None,
     ) -> None:
         self.worker = worker
         self.stop = stop or threading.Event()
         self.clock = clock
         self.heartbeat_file = heartbeat_file
         self.process_requests = process_requests or (lambda: None)
+        self.backup_if_due = backup_if_due or (lambda _config: None)
         now = clock()
         # The next cycle is computed from the current interval each tick, so a new interval
         # from the Settings page applies to the running wait.
@@ -103,6 +106,7 @@ class Loop:
     def tick(self) -> None:
         now = self.clock()
         self._housekeeping()
+        self.backup_if_due(self.worker.config)  # before a cycle, so the first one is at start
         if now >= self.next_cycle:
             self.worker.run_cycle(self.stop, between=self._housekeeping)
             self.cycle_base = self.clock()
@@ -165,7 +169,7 @@ def _backup_command(config: WorkerConfig, command: str, file: str | None) -> int
     """`backup` and `restore`: print to stdout only (one writing process per log file)."""
     try:
         if command == "backup":
-            path = backup(config.db_path, "manual")
+            path = backup(config.db_path, MANUAL_LABEL)
             print(f"backup written: {path}")
             return 0
         with worker_lock(config.db_path):
@@ -270,6 +274,11 @@ def _run(env_config: WorkerConfig, env: Mapping[str, str], build: BuildInfo) -> 
     except OSError as exc:
         log.error("event=ipc_unavailable dir=%s error=%r", config.ipc_dir, exc.strerror)
         return 1
-    Loop(worker, stop=stop, process_requests=processor.process).run()
+    Loop(
+        worker,
+        stop=stop,
+        process_requests=processor.process,
+        backup_if_due=BackupSchedule(config.db_path).run_if_due,
+    ).run()
     log.info("event=stop component=worker")
     return 0

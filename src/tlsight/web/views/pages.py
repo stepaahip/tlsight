@@ -44,8 +44,10 @@ def endpoint_page(endpoint_id: int) -> str:
 def settings_page() -> str:
     with connect_ro(state().config.db_path) as conn:
         data = queries.settings(conn)
+        status = queries.worker_status(conn) or {}
     return render_template(
         "settings.html",
+        last_backup=status.get("last_backup_at"),
         sections=settings_view.sections(data) if data else None,
         smtp=(data or {}).get("smtp") or {},
         email_state=settings_view.email_state((data or {}).get("email_alerts")),

@@ -535,6 +535,17 @@ def test_metrics_label_escaping():
     assert "heartbeat" not in text
 
 
+def test_metrics_last_backup():
+    status = {"heartbeat_at": None, "last_cycle_finished_at": None, "version": None}
+
+    with_backup = {**status, "last_backup_at": "2027-01-01T00:00:00Z"}
+    text = metrics.render([], with_backup, BuildInfo("1.0.0", "abc", None))
+    assert "tlsight_last_backup_timestamp_seconds 1798761600" in text
+
+    text = metrics.render([], status, BuildInfo("1.0.0", "abc", None))
+    assert "tlsight_last_backup_timestamp_seconds" not in text
+
+
 def test_metrics_unknown_worker_times_are_absent():
     status = {"heartbeat_at": None, "last_cycle_finished_at": None, "version": None}
 
@@ -804,6 +815,21 @@ def test_settings_page_shows_values_sources_and_smtp(env):
     # only the command that sets it, never a password value
     text = html.lower().replace("password with <code>docker compose run --rm smtp-password", "")
     assert "password" not in text
+
+
+def test_settings_page_shows_backups_and_the_last_one(env):
+    client, db, _ = env
+    _publish_settings(db, {"BACKUP_INTERVAL_HOURS": "0"})
+
+    html = client.get("/settings").get_data(as_text=True)
+    assert re.search(r'id="set-BACKUP_INTERVAL_HOURS"[^>]*min="0"[^>]*value="0"', html)
+    assert re.search(r'id="set-BACKUP_KEEP"[^>]*value="7"', html)
+    assert "Last scheduled backup (UTC): none yet." in html
+
+    with connect_rw(db) as conn:
+        store.record_backup(conn, "2027-01-01T03:00:00Z")
+    html = client.get("/settings").get_data(as_text=True)
+    assert "Last scheduled backup (UTC): 2027-01-01 03:00:00." in html
 
 
 def test_settings_page_before_worker_reports(env):

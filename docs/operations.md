@@ -62,7 +62,24 @@ the same host needs its own project name, port and subnets, for example
 
 ## Backup
 
-The database is in the `data` volume. The worker copies it safely while it runs:
+The database is in the `data` volume. The worker copies it to `/data/backups/` while it runs.
+
+**Scheduled backups** are on by default: one copy every 24 hours (`BACKUP_INTERVAL_HOURS`), the
+last 7 are kept (`BACKUP_KEEP`). Both can be changed on the Settings page, and `0` hours turns
+them off. The schedule survives restarts. After a start the worker makes a copy at once if the
+newest one is older than the interval. The files are named `app-<time>-auto.db`. The Settings
+page shows the time of the newest one, and `/metrics` has it as
+`tlsight_last_backup_timestamp_seconds`. A failed backup is logged as ERROR
+`event=backup_failed` and retried an hour later.
+
+The copies are on the same volume as the database. They help after a bad change or a damaged
+database, but not when the volume or the host is lost. Copy them off the host regularly:
+
+```bash
+docker compose cp worker:/data/backups ./tlsight-backups
+```
+
+**Manual backup** at any time:
 
 ```bash
 docker compose exec worker python -m tlsight.worker backup
@@ -71,7 +88,8 @@ docker compose cp worker:/data/backups/app-20261211T120000Z-manual.db ./backups/
 ```
 
 Manual backups are never deleted by the worker. The worker also makes a backup before a
-database upgrade and before a restore, and keeps the last 5 of those.
+database upgrade and before a restore, and keeps the last 5 of those. Scheduled backups are
+counted separately, so they never push these out.
 
 ## Restore
 
