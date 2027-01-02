@@ -24,6 +24,7 @@ Endpoint labels: `endpoint_id`, `host`, `port`, `connect_ip` (`""` when the endp
 | `tlsight_email_alerts_enabled` | gauge | – | `1` when the worker sends alert emails ([configuration](configuration.md#email-alerts)), `0` when not. Absent until the worker reports |
 | `tlsight_worker_heartbeat_timestamp_seconds` | gauge | – | last worker heartbeat (every 30 s), Unix time |
 | `tlsight_worker_last_cycle_timestamp_seconds` | gauge | – | end of the last completed check cycle, Unix time |
+| `tlsight_last_backup_timestamp_seconds` | gauge | – | time of the newest scheduled database backup, Unix time. Absent until the first one ([operations](operations.md#backup)) |
 | `tlsight_build_info` | gauge | `component` = `web` / `worker`, `version`, `commit` | `1`. The worker series comes from its last start |
 
 Days left in `ssl_cert_days_left` are computed at scrape time from the stored expiry. For
@@ -74,7 +75,14 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "An alert email was given up after 24 h of retries, see the worker log"
+
+      - alert: TLSightBackupMissing
+        expr: time() - tlsight_last_backup_timestamp_seconds > 2 * 86400
+        labels: { severity: warning }
+        annotations:
+          summary: "No scheduled database backup for 2 days, see the worker log"
 ```
 
 `EndpointNotCheckedRecently` allows two missed cycles of the default `CHECK_INTERVAL_SECONDS`
-(43200, 12 h). Scale it with the interval.
+(43200, 12 h). Scale it with the interval. `TLSightBackupMissing` does the same for the default
+`BACKUP_INTERVAL_HOURS` (24).

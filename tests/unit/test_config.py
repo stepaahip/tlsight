@@ -20,6 +20,7 @@ def test_worker_defaults():
     assert c.smtp.tls == "starttls"
     assert c.smtp.enabled is False
     assert c.log.max_bytes == 10 * 1024 * 1024
+    assert (c.backup_interval_hours, c.backup_keep) == (24, 7)
 
 
 def test_empty_values_count_as_unset():
@@ -84,6 +85,9 @@ def test_worker_values():
         ),
         ({"DOCKER_SUBNETS": "10.9.0.1/24"}, "DOCKER_SUBNETS: not a network"),
         ({"MAX_ENDPOINTS": "0"}, "MAX_ENDPOINTS"),
+        ({"BACKUP_INTERVAL_HOURS": "-1"}, "BACKUP_INTERVAL_HOURS"),
+        ({"BACKUP_INTERVAL_HOURS": "721"}, "BACKUP_INTERVAL_HOURS"),
+        ({"BACKUP_KEEP": "0"}, "BACKUP_KEEP"),
     ],
 )
 def test_worker_invalid(env, message):

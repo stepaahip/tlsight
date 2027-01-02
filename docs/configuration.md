@@ -18,6 +18,8 @@ default and logged as a WARNING when they are used.
 | `THEME` | `system` | UI colours: `system` (follows the browser), `light` or `dark` |
 | `CHECK_INTERVAL_SECONDS` | `43200` (12 h) | Time between two check cycles, 60 s to 7 days. The page shows it in hours |
 | `CHECK_RETENTION_DAYS` | `365` | Check history kept, 7 to 3650 days. The latest check of each endpoint is always kept |
+| `BACKUP_INTERVAL_HOURS` | `24` | Hours between scheduled database backups, 1 to 720. `0` turns them off (see [operations](operations.md#backup)) |
+| `BACKUP_KEEP` | `7` | Scheduled backups kept, 1 to 365. Older ones are deleted at the next backup |
 | `EMAIL_ALERTS` | `off` | Alert emails on or off (see [Email alerts](#email-alerts)) |
 | `SMTP_FROM` | unset | Sender address of alert emails |
 | `ALERT_TO` | unset | Recipients, comma-separated |

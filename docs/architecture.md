@@ -95,7 +95,8 @@ before it applies them.
 | `worker_status` | Heartbeat, version, last cycle, the effective settings |
 
 Unknown values are stored as `NULL`, never as `0` or an empty string. Check history is kept for
-`CHECK_RETENTION_DAYS`, and the latest check of each endpoint is always kept.
+`CHECK_RETENTION_DAYS`, and the latest check of each endpoint is always kept. The worker also
+copies the database to `/data/backups/` on a schedule (`BACKUP_INTERVAL_HOURS`).
 
 ## Alerts
 

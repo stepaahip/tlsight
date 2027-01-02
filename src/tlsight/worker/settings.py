@@ -61,6 +61,8 @@ def values(config: WorkerConfig) -> dict[str, str | None]:
         "THEME": config.theme,
         "CHECK_INTERVAL_SECONDS": str(config.check_interval_seconds),
         "CHECK_RETENTION_DAYS": str(config.check_retention_days),
+        "BACKUP_INTERVAL_HOURS": str(config.backup_interval_hours),
+        "BACKUP_KEEP": str(config.backup_keep),
         "EMAIL_ALERTS": "on" if config.email_alerts_switch else "off",
         "SMTP_FROM": config.smtp.mail_from,
         "ALERT_TO": ", ".join(config.smtp.alert_to) or None,

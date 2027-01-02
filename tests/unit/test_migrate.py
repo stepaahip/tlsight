@@ -9,6 +9,8 @@ from tlsight.worker.migrate import (
     BACKUPS_KEPT,
     Migration,
     MigrationError,
+    backup,
+    latest_backup_time,
     load_migrations,
     migrate,
 )
@@ -56,7 +58,7 @@ def _add_endpoint(path, host="example.test", port=443, connect_ip=None):
 
 
 def test_empty_db_to_latest(db_path):
-    assert migrate(db_path) == LATEST == 5
+    assert migrate(db_path) == LATEST == 6
     assert _tables(db_path) == TABLES
     with connect_ro(db_path) as conn:
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
@@ -67,6 +69,7 @@ def test_empty_db_to_latest(db_path):
             (3, "endpoint_cas"),
             (4, "email_alerts"),
             (5, "settings"),
+            (6, "backups"),
         ]
 
 
@@ -119,6 +122,43 @@ def test_backups_are_rotated(db_path, tmp_path):
     assert len(copies) == BACKUPS_KEPT
     newest = max(copies, key=lambda p: p.stat().st_mtime_ns)
     assert f"-v{version - 1:03d}" in newest.name
+
+
+def test_each_backup_kind_keeps_its_own_copies(db_path, tmp_path):
+    """Scheduled copies never push out the copies made before migrations, and neither
+    kind deletes manual copies."""
+    migrate(db_path)
+    backup(db_path, "v005")
+    backup(db_path, "manual")
+    for _ in range(4):
+        backup(db_path, "auto", keep=2)
+
+    names = sorted(p.name for p in (tmp_path / "backups").iterdir())
+    assert len([n for n in names if n.endswith("-auto.db") or "-auto-" in n]) == 2
+    assert len([n for n in names if "-v005" in n]) == 1
+    assert len([n for n in names if "-manual" in n]) == 1
+
+
+def test_latest_backup_time(db_path, tmp_path):
+    migrate(db_path)
+    assert latest_backup_time(db_path, "auto") is None
+
+    backup(db_path, "manual")
+    assert latest_backup_time(db_path, "auto") is None
+    path = backup(db_path, "auto")
+    when = latest_backup_time(db_path, "auto")
+
+    assert when is not None
+    assert when.timestamp() == pytest.approx(path.stat().st_mtime)
+
+
+def test_backup_names_with_a_dash_in_the_database_name(tmp_path):
+    db = str(tmp_path / "my-app.db")
+    migrate(db)
+    for _ in range(3):
+        backup(db, "auto", keep=1)
+
+    assert len(list((tmp_path / "backups").glob("my-app-*-auto*.db"))) == 1
 
 
 def test_failed_migration_is_rolled_back(db_path):

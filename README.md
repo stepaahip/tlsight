@@ -34,7 +34,9 @@ certificates? Then TLSight is made for you.
 - CSV import and export of the endpoint list.
 - Optional email alerts before expiry (30, 14, 7 and 1 days by default), on expiry and on
   recovery, without duplicates.
-- Settings page for the theme, check interval, history retention, email alerts and log level.
+- Settings page for the theme, check interval, history retention, backups, email alerts and
+  log level.
+- Daily database backups with retention, plus manual backup and restore commands.
 - Logs page with the newest worker, web and access log entries, a level filter and search.
 - Prometheus metrics at `/metrics`.
 

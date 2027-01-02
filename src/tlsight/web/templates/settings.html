@@ -66,6 +66,11 @@ Change or reset the values below.</div>
         </div>
         {% endfor %}
       </div>
+      {% if section.title == "Backups" %}
+      <p class="muted small section-help" id="lastBackup">Last scheduled backup (UTC): {{ last_backup | replace("T", " ") | replace("Z", "") if last_backup else "none yet" }}.<br>
+        The copies are on the same volume as the database. Copy them off the host too
+        (<a href="{{ project_url }}/blob/main/docs/operations.md#backup" target="_blank" rel="noopener">operations ↗</a>).</p>
+      {% endif %}
       {% if section.title == "Email alerts" %}
       <h3>SMTP connection</h3>
       <p class="muted small section-help">These parameters are set in <code>.env</code>;<br>

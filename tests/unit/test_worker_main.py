@@ -93,6 +93,23 @@ def test_cycle_on_startup_then_every_interval(db, tmp_path):
     assert (tmp_path / "heartbeat").exists()
 
 
+def test_backup_check_runs_every_tick_before_the_cycle(db, tmp_path):
+    worker = FakeWorker(WorkerConfig(db_path=db, check_interval_seconds=3600))
+    order = []
+    worker.run_cycle = lambda stop=None, between=None: order.append("cycle")
+    loop = Loop(
+        worker,
+        clock=Clock(),
+        heartbeat_file=tmp_path / "heartbeat",
+        backup_if_due=lambda config: order.append(("backup", config)),
+    )
+
+    loop.tick()
+    loop.tick()
+
+    assert order == [("backup", worker.config), "cycle", ("backup", worker.config)]
+
+
 def test_cycle_due_during_sleep_runs_at_once(db, tmp_path):
     loop, worker, clock, _ = make_loop(db, tmp_path)
     loop.tick()
@@ -261,7 +278,7 @@ def test_main_starts_and_stops(monkeypatch, tmp_path):
     assert len(ran) == 1
     assert (tmp_path / "ipc" / "requests").is_dir()
     log_text = (tmp_path / "logs" / "worker.log").read_text()
-    assert "event=worker_ready schema_version=5" in log_text
+    assert "event=worker_ready schema_version=6" in log_text
     assert "event=email_alerts state=off reason=EMAIL_ALERTS=off" in log_text  # opt-in
     assert "event=stop component=worker" in log_text
 

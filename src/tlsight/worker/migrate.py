@@ -5,6 +5,8 @@
   file is an error: applied migrations are never edited (CLAUDE.md).
 - Before pending migrations are applied to a database that already has a schema, a backup is
   written with the SQLite backup API to `<db dir>/backups/` (the last 5 are kept).
+- Scheduled backups (label `auto`, worker/service.py) use the same folder with their own
+  retention. Manual copies are never deleted.
 - Each migration runs in one transaction together with its `schema_migrations` row.
 - Journal mode is set to DELETE: web reads through a read-only mount, where WAL cannot work
   (architecture, "Data").
@@ -19,6 +21,7 @@ import os
 import re
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -27,7 +30,9 @@ from tlsight.common.clock import to_iso, utc_now
 
 log = logging.getLogger(__name__)
 
-BACKUPS_KEPT = 5
+BACKUPS_KEPT = 5  # copies before migrations and restores
+AUTO_LABEL = "auto"  # scheduled backups
+MANUAL_LABEL = "manual"
 _FILE_RE = re.compile(r"^(?P<version>\d{3})_(?P<name>[a-z0-9_]+)\.sql$")
 LEGACY_TABLES = frozenset({"settings", "alerts"})
 
@@ -96,11 +101,36 @@ def _applied(conn: sqlite3.Connection) -> dict[int, tuple[str, str]]:
     return {row[0]: (row[1], row[2]) for row in rows}
 
 
-def backup(db_path: str, label: str) -> Path:
+def _kind(label: str) -> str:
+    """manual, auto (scheduled) or other (before migrations and restores)."""
+    return label if label in (MANUAL_LABEL, AUTO_LABEL) else "other"
+
+
+def _copies(db_path: str, kind: str) -> list[Path]:
+    """Backups of one kind, oldest first. Names: <db stem>-<time>-<label>[-<n>].db."""
+    backup_dir = Path(db_path).parent / "backups"
+    if not backup_dir.is_dir():
+        return []
+    name = re.compile(re.escape(Path(db_path).stem) + r"-\d{8}T\d{6}Z-(.+?)(?:-\d+)?\.db")
+    matches = ((p, name.fullmatch(p.name)) for p in backup_dir.iterdir())
+    return sorted(
+        (p for p, m in matches if m and _kind(m.group(1)) == kind),
+        key=lambda p: (p.stat().st_mtime_ns, p.name),
+    )
+
+
+def latest_backup_time(db_path: str, label: str) -> datetime | None:
+    """When the newest backup of this label's kind was written; None if there is none."""
+    copies = _copies(db_path, _kind(label))
+    return datetime.fromtimestamp(copies[-1].stat().st_mtime, UTC) if copies else None
+
+
+def backup(db_path: str, label: str, *, keep: int = BACKUPS_KEPT) -> Path:
     """Copy the database with the SQLite backup API.
 
-    Automatic copies (before migrations and restores) keep the last BACKUPS_KEPT; manual
-    copies (`label == "manual"`, `python -m tlsight.worker backup`) are never deleted.
+    Each kind keeps its own last `keep` copies: scheduled ones (label `auto`), and the ones
+    made before migrations and restores (BACKUPS_KEPT). Manual copies (`python -m
+    tlsight.worker backup`) are never deleted.
     """
     backup_dir = Path(db_path).parent / "backups"
     backup_dir.mkdir(mode=0o750, exist_ok=True)
@@ -118,12 +148,10 @@ def backup(db_path: str, label: str) -> Path:
         dest.close()
         source.close()
     os.chmod(target, 0o640)
-    copies = sorted(
-        (p for p in backup_dir.glob(f"{Path(db_path).stem}-*.db") if "-manual" not in p.name),
-        key=lambda p: (p.stat().st_mtime_ns, p.name),
-    )
-    for old in copies[:-BACKUPS_KEPT]:
-        old.unlink()
+    kind = _kind(label)
+    if kind != MANUAL_LABEL:
+        for old in _copies(db_path, kind)[:-keep]:
+            old.unlink()
     return target
 
 

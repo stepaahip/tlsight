@@ -31,7 +31,7 @@ _ALERT_COUNTS_SQL = "SELECT status, count(*) AS n FROM alerts_sent GROUP BY stat
 
 _STATUS_SQL = """
 SELECT started_at, heartbeat_at, version, commit_sha, email_alerts,
-       last_cycle_started_at, last_cycle_finished_at, last_cycle_checked
+       last_cycle_started_at, last_cycle_finished_at, last_cycle_checked, last_backup_at
 FROM worker_status WHERE id = 1
 """
 

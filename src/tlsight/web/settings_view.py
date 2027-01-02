@@ -42,6 +42,24 @@ FIELDS = {
         maximum=3650,
         unit="days",
     ),
+    "BACKUP_INTERVAL_HOURS": Field(
+        "BACKUP_INTERVAL_HOURS",
+        "Backup interval",
+        "number",
+        "How often the database is copied to /data/backups. 0 turns scheduled backups off.",
+        minimum=0,
+        maximum=720,
+        unit="hours",
+    ),
+    "BACKUP_KEEP": Field(
+        "BACKUP_KEEP",
+        "Backups kept",
+        "number",
+        "The oldest scheduled copies are deleted at the next backup. Manual copies are kept.",
+        minimum=1,
+        maximum=365,
+        unit="copies",
+    ),
     "EMAIL_ALERTS": Field(
         "EMAIL_ALERTS",
         "Email alerts switch",
@@ -70,6 +88,7 @@ FIELDS = {
 SECTIONS = (
     ("Appearance", ("THEME",)),
     ("Checks", ("CHECK_INTERVAL_SECONDS", "CHECK_RETENTION_DAYS")),
+    ("Backups", ("BACKUP_INTERVAL_HOURS", "BACKUP_KEEP")),
     ("Email alerts", ("EMAIL_ALERTS", "SMTP_FROM", "ALERT_TO", "ALERT_THRESHOLDS_DAYS")),
     ("Logging", ("LOG_LEVEL",)),
 )

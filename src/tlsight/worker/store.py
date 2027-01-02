@@ -277,6 +277,11 @@ def record_settings(conn: sqlite3.Connection, settings_json: str, email_alerts: 
     )
 
 
+def record_backup(conn: sqlite3.Connection, at: str | None) -> None:
+    """Time of the newest scheduled backup."""
+    conn.execute("UPDATE worker_status SET last_backup_at = ? WHERE id = 1", (at,))
+
+
 def record_heartbeat(conn: sqlite3.Connection, now: str) -> None:
     conn.execute("UPDATE worker_status SET heartbeat_at = ? WHERE id = 1", (now,))
 
