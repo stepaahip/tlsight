@@ -51,8 +51,9 @@ def _tls_context() -> ssl.SSLContext:
 
 
 def send(smtp: SmtpConfig, subject: str, body: str) -> None:
-    if not smtp.enabled:
+    if not smtp.enabled or smtp.host is None:
         raise MailError("SMTP is not configured (SMTP_HOST, SMTP_FROM, ALERT_TO)")
+    host = smtp.host  # never None here: smtplib would fall back to localhost
     password = _password(smtp)
 
     message = EmailMessage()
@@ -67,16 +68,16 @@ def send(smtp: SmtpConfig, subject: str, body: str) -> None:
     try:
         if smtp.tls == "ssl":
             client: smtplib.SMTP = smtplib.SMTP_SSL(
-                smtp.host, smtp.port, timeout=smtp.timeout_seconds, context=context
+                host, smtp.port, timeout=smtp.timeout_seconds, context=context
             )
         else:
-            client = smtplib.SMTP(smtp.host, smtp.port, timeout=smtp.timeout_seconds)
+            client = smtplib.SMTP(host, smtp.port, timeout=smtp.timeout_seconds)
         with client:
             client.ehlo()
             if smtp.tls != "ssl":  # never plain text: STARTTLS is required
                 client.starttls(context=context)
                 client.ehlo()
-            if password is not None:
+            if smtp.user is not None and password is not None:
                 client.login(smtp.user, password)
             client.send_message(message)
     except smtplib.SMTPAuthenticationError as exc:

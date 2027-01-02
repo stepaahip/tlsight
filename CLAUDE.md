@@ -84,8 +84,8 @@ the docs, the code is the fact: report the difference, do not silently "fix" eit
 python3.14 -m venv .venv && . .venv/bin/activate
 pip install --require-hashes -r requirements/dev.txt
 
-# lint, format, tests
-ruff check . && ruff format --check .
+# lint, format, types, tests
+ruff check . && ruff format --check . && mypy
 pytest --cov=tlsight --cov-report=term-missing
 
 # lock files

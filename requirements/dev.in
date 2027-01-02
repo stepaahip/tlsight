@@ -7,4 +7,5 @@
 pytest            # tests
 pytest-cov        # coverage report in CI
 ruff              # lint + format (incl. bandit S rules)
+mypy              # type check in CI (docs/development.md)
 pip-tools         # pip-compile for the lock files

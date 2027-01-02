@@ -66,20 +66,24 @@ def render(
     alerts: dict[str, int] | None = None,
 ) -> str:
     samples: dict[str, list[tuple[dict[str, str], int | float]]] = {name: [] for name in _HELP}
-    samples["tlsight_build_info"].append(
-        ({"component": "web", "version": build.version, "commit": build.commit or ""}, 1)
+
+    def add(name: str, labels: dict[str, str], value: int | float | None) -> None:
+        """An unknown value is an absent sample, never 0 (CLAUDE.md)."""
+        if value is not None:
+            samples[name].append((labels, value))
+
+    add(
+        "tlsight_build_info",
+        {"component": "web", "version": build.version, "commit": build.commit or ""},
+        1,
     )
     if status and status.get("version"):
-        samples["tlsight_build_info"].append(
-            (
-                {
-                    "component": "worker",
-                    "version": status["version"],
-                    "commit": status.get("commit_sha") or "",
-                },
-                1,
-            )
-        )
+        worker_build = {
+            "component": "worker",
+            "version": status["version"],
+            "commit": status.get("commit_sha") or "",
+        }
+        add("tlsight_build_info", worker_build, 1)
     counts = {"enabled": 0, "disabled": 0}
     for ep in endpoints:
         counts["enabled" if ep["enabled"] else "disabled"] += 1
@@ -93,32 +97,28 @@ def render(
         }
         if ep["last_checked_at"] is None:
             continue  # never checked: nothing is known
-        samples["ssl_check_success"].append((labels, int(bool(ep["last_ok"]))))
-        samples["ssl_check_last_timestamp_seconds"].append((labels, _ts(ep["last_checked_at"])))
+        add("ssl_check_success", labels, int(bool(ep["last_ok"])))
+        add("ssl_check_last_timestamp_seconds", labels, _ts(ep["last_checked_at"]))
         if ep["not_after_utc"]:
-            samples["ssl_cert_not_after_timestamp_seconds"].append(
-                (labels, _ts(ep["not_after_utc"]))
-            )
-            samples["ssl_cert_days_left"].append((labels, ep["days_left"]))
+            add("ssl_cert_not_after_timestamp_seconds", labels, _ts(ep["not_after_utc"]))
+            add("ssl_cert_days_left", labels, ep["days_left"])
         trusted = _TRUSTED.get(ep.get("trust_status") or "")
         if ep["last_ok"] and trusted is not None:
-            samples["ssl_cert_trusted"].append((labels, trusted))
+            add("ssl_cert_trusted", labels, trusted)
     for state, count in counts.items():
-        samples["tlsight_endpoints"].append(({"state": state}, count))
+        add("tlsight_endpoints", {"state": state}, count)
     if alerts is not None:
         for alert_status in ALERT_STATUSES:
-            samples["tlsight_alerts"].append(
-                ({"status": alert_status}, alerts.get(alert_status, 0))
-            )
+            add("tlsight_alerts", {"status": alert_status}, alerts.get(alert_status, 0))
     if status and status.get("email_alerts") is not None:
-        samples["tlsight_email_alerts_enabled"].append(({}, int(status["email_alerts"])))
+        add("tlsight_email_alerts_enabled", {}, int(status["email_alerts"]))
     if status:
-        samples["tlsight_worker_heartbeat_timestamp_seconds"].append(
-            ({}, _ts(status["heartbeat_at"]))
-        )
+        add("tlsight_worker_heartbeat_timestamp_seconds", {}, _ts(status["heartbeat_at"]))
         if status["last_cycle_finished_at"]:
-            samples["tlsight_worker_last_cycle_timestamp_seconds"].append(
-                ({}, _ts(status["last_cycle_finished_at"]))
+            add(
+                "tlsight_worker_last_cycle_timestamp_seconds",
+                {},
+                _ts(status["last_cycle_finished_at"]),
             )
 
     lines = []

@@ -12,6 +12,7 @@ import sqlite3
 import time
 
 from flask import Flask, Response, g, request
+from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException
 
 from tlsight.common import ipc
@@ -105,7 +106,7 @@ def install(app: Flask) -> None:
         return error(str(exc), 400)
 
     @app.errorhandler(HTTPException)
-    def http_error(exc: HTTPException) -> Response | tuple[Response, int]:
+    def http_error(exc: HTTPException) -> ResponseReturnValue:
         if request.path.startswith("/api/"):
             return error(exc.description or exc.name, exc.code or 500)
         return exc.get_response()

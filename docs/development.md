@@ -17,7 +17,7 @@ pip install --require-hashes -r requirements/dev.txt
 Without a local `venv`, the container helper is enough for everything:
 
 ```bash
-scripts/dev.sh                         # ruff check + format check + pytest with coverage
+scripts/dev.sh                         # ruff check + format check + mypy + pytest with coverage
 scripts/dev.sh pytest -k config -q     # any command
 scripts/dev.sh ruff format .           # format in place
 scripts/rc-checks.sh                   # security checks of a running stack (docs/releasing.md)
@@ -41,10 +41,12 @@ once. Plain `docker compose ...` commands then use both files.
 
 ```bash
 ruff check . && ruff format --check .
+mypy                                          # type check of src/ (settings in pyproject.toml)
 pytest --cov --cov-report=term-missing        # coverage of src/tlsight only
 ```
 
-Lint suppressions: `# noqa: S...` plus a comment explaining why.
+Lint suppressions: `# noqa: S...` plus a comment explaining why. A type-check suppression is
+`# type: ignore[code]` with the error code. mypy reports the ones that are no longer needed.
 
 ```bash
 # Secret scan over the history of the current branch

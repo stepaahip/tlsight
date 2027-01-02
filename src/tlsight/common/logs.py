@@ -8,6 +8,7 @@ A missing or read-only log directory stops the process (no silent stdout-only mo
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import sys
@@ -29,13 +30,14 @@ class LogSetupError(RuntimeError):
 
 
 class _UtcFormatter(logging.Formatter):
-    converter = time.gmtime
+    def converter(self, timestamp: float | None) -> time.struct_time:
+        return time.gmtime(timestamp)
 
 
 class _RotatingFileHandler(RotatingFileHandler):
     """RotatingFileHandler that creates files with mode 0640 regardless of the umask."""
 
-    def _open(self) -> TextIO:
+    def _open(self) -> io.TextIOWrapper:
         fd = os.open(self.baseFilename, os.O_WRONLY | os.O_CREAT | os.O_APPEND, FILE_MODE)
         return os.fdopen(fd, "a", encoding=self.encoding, errors=self.errors)
 

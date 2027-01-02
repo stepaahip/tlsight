@@ -61,10 +61,11 @@ def evaluate(
 ) -> tuple[AlertState, AlertEvent | None]:
     """Next state and at most one alert for this check."""
     prev = previous or AlertState()
+    state: State
 
     if not observation.ok:
         failures = prev.consecutive_failures + 1
-        state: State = "error" if failures >= error_after_failures else prev.state
+        state = "error" if failures >= error_after_failures else prev.state
         return replace(prev, state=state, consecutive_failures=failures), None
 
     if observation.not_after_utc is None:
@@ -79,7 +80,6 @@ def evaluate(
     expiry_alerted = prev.threshold_days is not None or prev.expired_alerted
 
     event: AlertEvent | None = None
-    state: State
     if days_left < 0:
         state = "expired"
         if not expired_alerted:
@@ -142,7 +142,7 @@ def render_email(event: AlertEvent, ctx: EmailContext) -> tuple[str, str]:
             )
         case "expired":
             subject = f"[TLSight] EXPIRED: {target}"
-            summary = f"The certificate of {target} has expired ({-days} days ago)."
+            summary = f"The certificate of {target} has expired ({-(days or 0)} days ago)."
         case "recovery":
             subject = f"[TLSight] Recovered: {target}"
             summary = f"The check of {target} is OK again ({days} days left)."

@@ -2,11 +2,18 @@ import io
 import logging
 import os
 import stat
+import time
 
 import pytest
 
 from tlsight.common.config import LogConfig
-from tlsight.common.logs import LogSetupError, log_startup, set_log_level, setup_logging
+from tlsight.common.logs import (
+    LogSetupError,
+    _UtcFormatter,
+    log_startup,
+    set_log_level,
+    setup_logging,
+)
 from tlsight.common.version import BuildInfo
 
 
@@ -34,6 +41,17 @@ def test_writes_file_and_stream_in_same_format(tmp_path):
     assert "INFO root event=check_result host=example.test" in file_text
     assert file_text == stream.getvalue()
     assert stat.S_IMODE(os.stat(tmp_path / "worker.log").st_mode) == 0o640
+
+
+def test_timestamps_are_utc(monkeypatch):
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    try:
+        record = logging.makeLogRecord({"msg": "x", "created": 0.0})
+        assert _UtcFormatter("%(asctime)s").format(record).startswith("1970-01-01 00:00:00")
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
 
 
 @pytest.mark.usefixtures("restore_root_logger")
