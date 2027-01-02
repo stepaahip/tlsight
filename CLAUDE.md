@@ -120,6 +120,7 @@ tests/                    unit + integration (generated certs, local TLS server)
 docker/                   web.Dockerfile, worker.Dockerfile, edge/ (Dockerfile, haproxy.cfg)
 requirements/             web/worker/dev .in + hashed .txt
 docs/                     architecture, roadmap, configuration, development, releasing, metrics
+docs/adr/                 architecture decision records (contributors)
 .github/                  workflows/ci.yml, workflows/release.yml, dependabot.yml
 ```
 
@@ -130,3 +131,4 @@ docs/                     architecture, roadmap, configuration, development, rel
 | 2026-12-06 | Starlette `TrustedHostMiddleware` → Flask `TRUSTED_HOSTS` | Keep Flask (fewer changes, same control) | yes |
 | 2026-12-13 | Logs on a host bind mount `./logs/<component>` → a named volume per component (`logs-web`, `logs-worker`) | Docker creates a missing bind source as root, so a clean start failed for every user who skipped the `sudo install` step; named volumes get the image's owner (UID 10001) for any host user. Files, rotation and one volume per component stay | yes |
 | 2026-12-18 | Each component mounts only its own log volume → web also mounts `logs-worker` read-only | The Logs page shows the worker log, so reading the file exposes nothing the page does not already show. Writing stays with the worker | yes |
+| 2027-01-01 | Docs describe current behaviour only → except `docs/adr/` | Decision records exist to keep the reasons and the rejected options for contributors. They are linked from docs, not written for users | yes |
