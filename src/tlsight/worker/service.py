@@ -14,6 +14,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import InitVar, dataclass, field
 from datetime import timedelta
+from typing import Protocol
 
 from tlsight.common.clock import from_iso, to_iso, utc_now
 from tlsight.common.config import SmtpConfig, WorkerConfig
@@ -29,8 +30,23 @@ log = logging.getLogger("tlsight.worker")
 ALERT_RETRY_WINDOW = timedelta(hours=24)
 EMAIL_KEYS = frozenset({"EMAIL_ALERTS", "SMTP_FROM", "ALERT_TO"})  # change the email state
 
-# (host, port, connect_ip, policy, timeouts, *, cadata) -> result; cadata: custom CA.
-type Checker = Callable[..., CheckResult]
+
+class Checker(Protocol):
+    """How the worker checks an endpoint: run_check, or a fake in tests. cadata: the
+    endpoint's custom CA (DER), if any."""
+
+    def __call__(
+        self,
+        host: str,
+        port: int,
+        connect_ip: str | None,
+        policy: TargetPolicy,
+        timeouts: Timeouts,
+        *,
+        cadata: bytes | None = None,
+    ) -> CheckResult: ...
+
+
 type Sender = Callable[[SmtpConfig, str, str], None]
 
 
